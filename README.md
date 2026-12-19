@@ -1,6 +1,6 @@
 # Sonora
 
-A desktop music player for Windows, styled after Spotify and YouTube Music, for your own music files.
+A desktop music player for Windows, styled after YouTube Music (with some Spotify touches), for your own music files.
 
 ## Install
 

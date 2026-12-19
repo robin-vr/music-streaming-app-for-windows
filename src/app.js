@@ -33,12 +33,12 @@ const S = {
 const DEFAULT_SETTINGS = {
   volume: 0.8, muted: false, shuffle: false, repeat: 'off', speed: 1,
   eq: { enabled: false, preset: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], preamp: 0 },
-  crossfade: 0, autoplay: true, normalize: false, accent: '#22d27a',
+  crossfade: 0, autoplay: true, normalize: false, accent: '#ff0000', theme: 'ytm', sideCollapsed: false,
   sideWidth: 300, rightOpen: false, rightTab: 'now', libChip: 'playlists', libSort: 'recent',
   recentCtx: [], recentSearches: [], libView: 'list', visualizer: true, likedAt: {}
 };
 
-const ACCENTS = ['#22d27a', '#ff4d6d', '#7c5cff', '#2f8fff', '#ffb02e', '#ff7a1a', '#14c8c8'];
+const ACCENTS = ['#ff0000', '#ff4d6d', '#7c5cff', '#2f8fff', '#22d27a', '#ffb02e', '#14c8c8'];
 
 function persistSettings() { api.setSettings(S.settings); }
 function savePlaylists() { api.setPlaylists(S.playlists); renderSidebar(); }
@@ -754,7 +754,7 @@ function updatePlayUi() {
   $('#playBtn').title = playing ? 'Pause (Space)' : 'Play (Space)';
   $('#miniPlay').innerHTML = ic(playing ? 'pause' : 'play', 18);
   $$('.eq-anim').forEach(e => e.classList.toggle('paused', !playing));
-  $$('.fab[data-ctx]').forEach(b => { const on = isCtxPlaying(b.dataset.ctx) && playing; b.innerHTML = ic(on ? 'pause' : 'play', b.classList.contains('big') ? 26 : 22); b.classList.toggle('playing', on); });
+  $$('.fab[data-ctx]').forEach(b => { const on = isCtxPlaying(b.dataset.ctx) && playing; b.innerHTML = ic(on ? 'pause' : 'play', 22) + (b.classList.contains('big') ? `<span>${on ? 'Pause' : 'Play'}</span>` : ''); b.classList.toggle('playing', on); });
   api.setPlaying(playing);
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = player.current ? (playing ? 'playing' : 'paused') : 'none';
 }
@@ -823,7 +823,7 @@ function updateNowPlaying() {
   $('#npArt').src = t ? (t.art || genCoverDataUrl(t)) : '';
   $('#npArt').style.visibility = t ? 'visible' : 'hidden';
   $('#npTitle').innerHTML = t ? `<span class="link" data-go-album="${esc(albumKey(t))}">${esc(t.title)}</span>` : '';
-  $('#npArtist').innerHTML = t ? artistLinks(t.artist) : '';
+  $('#npArtist').innerHTML = t ? `${artistLinks(t.artist)} • ${esc(t.album)}${t.year ? ' • ' + t.year : ''}` : '';
   $('#npLike').style.visibility = t ? 'visible' : 'hidden';
   $('#miniArt').src = t ? (t.art || genCoverDataUrl(t)) : '';
   $('#miniTitle').textContent = t ? t.title : 'Nothing playing';
@@ -1023,7 +1023,7 @@ function fabFor(ctxKey, onPlay, big = false) {
   const b = document.createElement('button');
   b.className = 'fab' + (big ? ' big' : '');
   b.dataset.ctx = ctxKey;
-  b.innerHTML = ic('play', big ? 26 : 22);
+  b.innerHTML = big ? ic('play', 22) + '<span>Play</span>' : ic('play', 22);
   b.title = 'Play';
   b.onclick = (e) => { e.stopPropagation(); if (isCtxPlaying(ctxKey)) player.toggle(); else onPlay(); };
   return b;
@@ -1086,17 +1086,18 @@ function card({ cover, title, sub, onClick, ctxKey, onPlay, artist = false, onMe
   if (onMenu) c.oncontextmenu = onMenu;
   return c;
 }
-function section(page, title, items, { onAll, sub, grid = false } = {}) {
+function section(page, title, items, { onAll, sub, grid = false, kicker } = {}) {
   if (!items.length) return;
   const s = document.createElement('div');
   s.className = 'section';
-  s.innerHTML = `<div class="section-head"><h2>${esc(title)}</h2>${onAll ? '<button class="show-all">Show all</button>' : ''}</div>${sub ? `<div class="section-sub">${esc(sub)}</div>` : ''}`;
+  s.innerHTML = `<div class="section-head"><div>${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ''}<h2>${esc(title)}</h2>${sub ? `<div class="section-sub">${esc(sub)}</div>` : ''}</div><div class="sh-actions">${onAll ? '<button class="show-all">More</button>' : ''}${grid ? '' : `<button class="icon-btn car" data-d="-1">${ic('back', 18)}</button><button class="icon-btn car" data-d="1">${ic('fwd', 18)}</button>`}</div></div>`;
   if (onAll) { s.querySelector('h2').onclick = onAll; s.querySelector('.show-all').onclick = onAll; }
   else s.querySelector('h2').style.pointerEvents = 'none';
   const row = document.createElement('div');
   row.className = grid ? 'card-grid' : 'shelf';
   items.forEach(i => row.appendChild(i));
   s.appendChild(row);
+  s.querySelectorAll('.car').forEach(b => b.onclick = () => row.scrollBy({ left: b.dataset.d * row.clientWidth * 0.8, behavior: 'smooth' }));
   page.appendChild(s);
 }
 const albumCard = (a) => card({ cover: a.art ? imgCover(a.art) : genCover(a.name + a.artist), title: a.name, sub: `${a.year ? a.year + ' • ' : ''}${esc(a.artist)}`, onClick: () => go('album', { key: a.key }), ctxKey: 'album:' + a.key, onPlay: () => playIds(a.tracks, 0, { type: 'album', id: a.key, name: a.name }) });
@@ -1129,36 +1130,38 @@ const mixCard = (m) => card({ cover: mixCover(m.art, m.name, m.color), title: m.
 
 /* ---------- HOME ---------- */
 VIEWS.home = (page) => {
-  setViewColor(null, 'home' + new Date().getDate());
-  const hr = new Date().getHours();
-  page.insertAdjacentHTML('beforeend', `<h1 class="greet">${hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}</h1>`);
+  document.documentElement.style.setProperty('--dyn', '3,3,3');
   if (!S.tracks.size) { emptyLibrary(page); return; }
 
-  // Quick picks grid (Liked, recent contexts, playlists)
-  const quick = [];
-  quick.push({ cover: likedCover(), name: 'Liked Songs', ctx: 'liked:', go: () => go('liked'), play: () => playIds(S.liked, 0, { type: 'liked', name: 'Liked Songs' }) });
-  for (const c of S.settings.recentCtx) {
-    if (quick.length >= 8) break;
-    const q = quickFromCtx(c); if (q && !quick.some(x => x.ctx === q.ctx)) quick.push(q);
-  }
-  for (const p of S.playlists) { if (quick.length >= 8) break; if (!quick.some(x => x.ctx === 'playlist:' + p.id)) quick.push(quickFromCtx({ type: 'playlist', id: p.id })); }
-  const qg = document.createElement('div'); qg.className = 'quick-grid';
-  quick.filter(Boolean).forEach(q => {
-    const d = document.createElement('div'); d.className = 'quick';
-    d.innerHTML = `${q.cover}<div class="q-name">${esc(q.name)}</div>`;
-    d.appendChild(fabFor(q.ctx, q.play));
-    d.onclick = q.go;
-    qg.appendChild(d);
+  // chips row (genres + shortcuts), like YouTube Music's mood chips
+  const chipRow = document.createElement('div'); chipRow.className = 'home-chips';
+  [...genres().slice(0, 8).map(g => ({ l: g.name, f: () => go('genre', { key: g.key }) })),
+   { l: 'Liked songs', f: () => go('liked') }, { l: 'Recently played', f: () => go('history') }, { l: 'Your stats', f: () => go('stats') }]
+    .forEach(c => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = c.l; b.onclick = c.f; chipRow.appendChild(b); });
+  page.appendChild(chipRow);
+
+  // Quick picks: a grid of songs you can start with one click
+  const pool = allTracks().sort((a, b) => (b.plays || 0) - (a.plays || 0) || b.addedAt - a.addedAt);
+  const qp = [...new Set([...pool.slice(0, 8).map(t => t.id), ...shuffleArr(pool.map(t => t.id))])].slice(0, 20);
+  const qs = document.createElement('div'); qs.className = 'section';
+  qs.innerHTML = '<div class="section-head"><div><div class="kicker">START RADIO BASED ON A SONG</div><h2 style="pointer-events:none">Quick picks</h2></div></div>';
+  const qg = document.createElement('div'); qg.className = 'qp-grid';
+  qp.forEach((id, i) => {
+    const t = T(id), r = document.createElement('div'); r.className = 'qp-row';
+    r.innerHTML = `<div class="qp-cover">${trackCover(t)}<button class="qp-play">${ic('play', 22)}</button></div><div class="qp-meta"><div class="qp-t">${esc(t.title)}</div><div class="qp-a">${esc(t.artist)}</div></div><button class="icon-btn more">${ic('more', 18)}</button>`;
+    r.onclick = (e) => { if (e.target.closest('.more')) { trackMenu(e, [id]); return; } playIds(qp, i, { type: 'quick', name: 'Quick picks' }); };
+    r.oncontextmenu = (e) => trackMenu(e, [id]);
+    qg.appendChild(r);
   });
-  page.appendChild(qg);
+  qs.appendChild(qg); page.appendChild(qs);
 
   const mixes = getMixes();
-  section(page, 'Made for you', mixes.map(mixCard), { sub: 'Mixes built from your own library and listening' });
+  section(page, 'Mixed for you', mixes.map(mixCard), { kicker: 'MADE FROM YOUR LIBRARY' });
 
   // Recently played (unique)
   const seen = new Set(), recent = [];
   for (const h of S.history) { if (!seen.has(h.id) && T(h.id)) { seen.add(h.id); recent.push(h.id); } if (recent.length >= 12) break; }
-  section(page, 'Recently played', recent.map((id, i) => trackCard(T(id), recent, i, { type: 'history', name: 'Recently played' })), { onAll: () => go('history') });
+  section(page, 'Listen again', recent.map((id, i) => trackCard(T(id), recent, i, { type: 'history', name: 'Recently played' })), { onAll: () => go('history') });
 
   const byAdded = allTracks().sort((a, b) => b.addedAt - a.addedAt);
   const recentAlbums = albums().sort((a, b) => b.addedAt - a.addedAt).slice(0, 12);
@@ -1192,7 +1195,7 @@ function quickFromCtx(c) {
 /* ---------- SEARCH ---------- */
 let searchFilter = 'all';
 VIEWS.search = (page, { q = '' }) => {
-  setViewColor(null, 'search');
+  document.documentElement.style.setProperty('--dyn', '3,3,3');
   q = q.trim();
   if (!q) {
     if (S.settings.recentSearches.length) {
@@ -1285,7 +1288,7 @@ function noteSearch(q) {
 
 /* ---------- LIBRARY ---------- */
 VIEWS.library = (page, { tab = 'songs' }) => {
-  setViewColor(null, 'library');
+  document.documentElement.style.setProperty('--dyn', '3,3,3');
   stickyHead(page, 'Your Library');
   page.insertAdjacentHTML('beforeend', `<h1 class="greet" style="margin-top:-36px">Your Library</h1>`);
   if (!S.tracks.size) { emptyLibrary(page); return; }
@@ -1615,6 +1618,8 @@ function renderSidebar() {
 function renderSidebarActive() {
   const key = route.name === 'playlist' ? 'playlist:' + route.params.id : route.name === 'liked' ? 'liked:' : route.name === 'history' ? 'history:' : route.name === 'album' ? 'album:' + route.params.key : route.name === 'artist' ? 'artist:' + route.params.key : route.name === 'library' && route.params.tab === 'songs' ? 'library:' : '';
   $$('.lib-item').forEach(i => i.classList.toggle('active', i.dataset.key === key));
+  const nav = route.name === 'home' ? 'home' : route.name === 'search' ? 'explore' : ['library', 'liked', 'history', 'playlist'].includes(route.name) ? 'library' : '';
+  $$('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.nav === nav));
 }
 $$('#libChips .chip').forEach(c => c.onclick = () => { S.settings.libChip = c.dataset.f; persistSettings(); renderSidebar(); });
 $('#libFilter').oninput = renderSidebar;
@@ -1973,6 +1978,7 @@ async function reloadDb() {
   S.history = db.history || [];
   S.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings || {});
   S.settings.eq = Object.assign({}, DEFAULT_SETTINGS.eq, S.settings.eq || {});
+  if (S.settings.theme !== 'ytm') { S.settings.theme = 'ytm'; S.settings.accent = '#ff0000'; persistSettings(); }
   S.likedAt = S.settings.likedAt || {};
   S.liked = (db.liked || []).filter(id => S.tracks.has(id));
   for (const id of S.liked) if (!S.likedAt[id]) S.likedAt[id] = Date.now();
@@ -1990,8 +1996,10 @@ function setIcons() {
   $('.s-ico').innerHTML = ic('search', 22);
   $('#searchClear').innerHTML = ic('close', 20);
   $('.i-lib').innerHTML = ic('library', 24);
-  $('#newPlaylistBtn').innerHTML = ic('plus', 20);
-  $('#prevBtn').innerHTML = ic('prev', 18); $('#nextBtn').innerHTML = ic('next', 18);
+  $('#newPlaylistBtn').innerHTML = ic('plus', 18) + '<span>New playlist</span>';
+  $('#menuBtn').innerHTML = ic('menu', 24);
+  $$('[data-ico]').forEach(b => b.querySelector('.ni').innerHTML = ic(b.dataset.ico, 24));
+  $('#prevBtn').innerHTML = ic('prev', 24); $('#nextBtn').innerHTML = ic('next', 24);
   $('#sleepBtn').innerHTML = ic('moon'); $('#eqBtn').innerHTML = ic('eq'); $('#lyricsBtn').innerHTML = ic('lyrics');
   $('#queueBtn').innerHTML = ic('queue'); $('#nowBtn').innerHTML = ic('nowplaying'); $('#miniBtn').innerHTML = ic('mini'); $('#fullBtn').innerHTML = ic('expand');
   $('#rpClose').innerHTML = ic('close', 18);
@@ -1999,6 +2007,8 @@ function setIcons() {
 }
 $('#navBack').onclick = back; $('#navFwd').onclick = fwd;
 $('#tbHome').onclick = () => go('home');
+$$('.nav-item').forEach(b => b.onclick = () => { const n = b.dataset.nav; if (n === 'home') go('home'); else if (n === 'explore') { $('#globalSearch').value = ''; go('search', { q: '' }); } else go('library', { tab: 'songs' }); });
+$('#menuBtn').onclick = () => { S.settings.sideCollapsed = !document.body.classList.contains('side-collapsed'); document.body.classList.toggle('side-collapsed', S.settings.sideCollapsed); persistSettings(); };
 $('#playBtn').onclick = () => player.toggle();
 $('#prevBtn').onclick = () => player.prev();
 $('#nextBtn').onclick = () => player.next();
@@ -2121,6 +2131,7 @@ api.on('window-state', (s) => { const b = $('[data-win=max]'); b.title = s === '
   setIcons();
   await reloadDb();
   applyAccent();
+  document.body.classList.toggle('side-collapsed', !!S.settings.sideCollapsed);
   document.documentElement.style.setProperty('--side-w', (S.settings.sideWidth || 300) + 'px');
   $('#libSort').value = S.settings.libSort;
   player.applyVolume();

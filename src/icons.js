@@ -1,5 +1,7 @@
 // Inline SVG icon set (24x24, drawn for this app)
 const ICONS = {
+  menu: '<path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  explore: '<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M15.8 8.2l-2.2 5.4-5.4 2.2 2.2-5.4z" fill="currentColor"/>',
   home: '<path d="M12 3 3 10v11h6v-6h6v6h6V10z" fill="currentColor"/>',
   search: '<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
   library: '<path d="M4 3v18M9 3v18M14 4l6 16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>',
