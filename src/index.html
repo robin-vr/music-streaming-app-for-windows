@@ -12,7 +12,7 @@
     <header id="titlebar">
       <div class="tb-left">
         <button class="tb-nav" id="menuBtn" title="Collapse sidebar"></button>
-        <div class="logo"><span class="logo-mark"></span>Sonora Music</div>
+        <div class="logo"><span class="logo-mark"></span>Sonora<span class="ym">&nbsp;Music</span></div>
       </div>
       <div class="tb-center">
         <button class="tb-nav" id="navBack" title="Go back"></button>
@@ -83,22 +83,27 @@
 
     <!-- Player bar -->
     <footer id="player">
-      <div class="slider" id="seek"><div class="fill"></div><div class="knob"></div></div>
       <div class="pl-left">
-        <div class="controls">
-          <button class="icon-btn" id="prevBtn" title="Previous"></button>
-          <button class="play-btn" id="playBtn" title="Play (Space)"></button>
-          <button class="icon-btn" id="nextBtn" title="Next"></button>
-        </div>
-        <div class="time"><span id="curTime">0:00</span> / <span id="durTime">0:00</span></div>
-      </div>
-      <div class="pl-center">
         <img id="npArt" class="np-art" alt="">
         <div class="np-meta">
           <div id="npTitle" class="np-title"></div>
           <div id="npArtist" class="np-artist"></div>
         </div>
         <button class="icon-btn like" id="npLike" title="Save to Liked Songs"></button>
+      </div>
+      <div class="pl-center">
+        <div class="controls">
+          <button class="icon-btn" id="shuffleBtn" title="Shuffle (Ctrl+S)"></button>
+          <button class="icon-btn" id="prevBtn" title="Previous"></button>
+          <button class="play-btn" id="playBtn" title="Play (Space)"></button>
+          <button class="icon-btn" id="nextBtn" title="Next"></button>
+          <button class="icon-btn" id="repeatBtn" title="Repeat (Ctrl+R)"></button>
+        </div>
+        <div class="progress">
+          <span id="curTime">0:00</span><span class="sep">/</span>
+          <div class="slider" id="seek"><div class="fill"></div><div class="knob"></div></div>
+          <span id="durTime">0:00</span>
+        </div>
       </div>
       <div class="pl-right">
         <button class="icon-btn" id="speedBtn" title="Playback speed">1x</button>
@@ -109,8 +114,6 @@
         <button class="icon-btn" id="nowBtn" title="Now playing view"></button>
         <button class="icon-btn" id="muteBtn" title="Mute (M)"></button>
         <div class="slider vol" id="volume"><div class="fill"></div><div class="knob"></div></div>
-        <button class="icon-btn" id="repeatBtn" title="Repeat (Ctrl+R)"></button>
-        <button class="icon-btn" id="shuffleBtn" title="Shuffle (Ctrl+S)"></button>
         <button class="icon-btn" id="miniBtn" title="Mini player"></button>
         <button class="icon-btn" id="fullBtn" title="Full screen player (F)"></button>
       </div>

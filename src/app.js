@@ -279,7 +279,7 @@ function trackMenu(e, ids, opts = {}) {
     one ? { label: 'Go to album', icon: 'album', action: () => go('album', { key: albumKey(one) }) } : null,
     '-',
     one ? { label: 'Edit song info', icon: 'edit', action: () => editTrack(one.id) } : null,
-    one ? { label: 'Show in folder', icon: 'folder', action: () => api.reveal(one.id) } : null,
+    one && !api.isWeb ? { label: 'Show in folder', icon: 'folder', action: () => api.reveal(one.id) } : null,
     { label: ids.length > 1 ? `Delete ${ids.length} songs from library` : 'Delete from library', icon: 'trash', danger: true, action: () => deleteTracks(ids) },
   ];
   showCtx(e.clientX, e.clientY, items);
@@ -823,7 +823,7 @@ function updateNowPlaying() {
   $('#npArt').src = t ? (t.art || genCoverDataUrl(t)) : '';
   $('#npArt').style.visibility = t ? 'visible' : 'hidden';
   $('#npTitle').innerHTML = t ? `<span class="link" data-go-album="${esc(albumKey(t))}">${esc(t.title)}</span>` : '';
-  $('#npArtist').innerHTML = t ? `${artistLinks(t.artist)} • ${esc(t.album)}${t.year ? ' • ' + t.year : ''}` : '';
+  $('#npArtist').innerHTML = !t ? '' : S.settings.theme === 'spotify' ? artistLinks(t.artist) : `${artistLinks(t.artist)} • ${esc(t.album)}${t.year ? ' • ' + t.year : ''}`;
   $('#npLike').style.visibility = t ? 'visible' : 'hidden';
   $('#miniArt').src = t ? (t.art || genCoverDataUrl(t)) : '';
   $('#miniTitle').textContent = t ? t.title : 'Nothing playing';
@@ -1090,7 +1090,8 @@ function section(page, title, items, { onAll, sub, grid = false, kicker } = {}) 
   if (!items.length) return;
   const s = document.createElement('div');
   s.className = 'section';
-  s.innerHTML = `<div class="section-head"><div>${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ''}<h2>${esc(title)}</h2>${sub ? `<div class="section-sub">${esc(sub)}</div>` : ''}</div><div class="sh-actions">${onAll ? '<button class="show-all">More</button>' : ''}${grid ? '' : `<button class="icon-btn car" data-d="-1">${ic('back', 18)}</button><button class="icon-btn car" data-d="1">${ic('fwd', 18)}</button>`}</div></div>`;
+  const more = S.settings.theme === 'spotify' ? 'Show all' : 'More';
+  s.innerHTML = `<div class="section-head"><div>${kicker ? `<div class="kicker">${esc(kicker)}</div>` : ''}<h2>${esc(title)}</h2>${sub ? `<div class="section-sub">${esc(sub)}</div>` : ''}</div><div class="sh-actions">${onAll ? `<button class="show-all">${more}</button>` : ''}${grid ? '' : `<button class="icon-btn car" data-d="-1">${ic('back', 18)}</button><button class="icon-btn car" data-d="1">${ic('fwd', 18)}</button>`}</div></div>`;
   if (onAll) { s.querySelector('h2').onclick = onAll; s.querySelector('.show-all').onclick = onAll; }
   else s.querySelector('h2').style.pointerEvents = 'none';
   const row = document.createElement('div');
@@ -1128,8 +1129,49 @@ let mixCache = null;
 function getMixes() { if (!mixCache) mixCache = buildMixes(); return mixCache; }
 const mixCard = (m) => card({ cover: mixCover(m.art, m.name, m.color), title: m.name, sub: esc(m.desc), onClick: () => go('mix', { id: m.id }), ctxKey: 'mix:' + m.id, onPlay: () => playIds(m.ids, 0, { type: 'mix', id: m.id, name: m.name }) });
 
+/* ---------- looks: YouTube Music / Spotify ---------- */
+function neutralBg(seed) { if (S.settings.theme === 'spotify') setViewColor(null, seed); else document.documentElement.style.setProperty('--dyn', '3,3,3'); }
+function applyTheme() {
+  const ytm = S.settings.theme !== 'spotify';
+  document.body.classList.toggle('ytm', ytm);
+  document.body.classList.toggle('web', !!api.isWeb);
+  const right = $('.pl-right'), ctrls = $('.controls'), tl = $('.tb-left'), tc = $('.tb-center');
+  if (ytm) { right.insertBefore($('#repeatBtn'), $('#miniBtn')); right.insertBefore($('#shuffleBtn'), $('#miniBtn')); tc.prepend($('#navFwd')); tc.prepend($('#navBack')); }
+  else { ctrls.prepend($('#shuffleBtn')); ctrls.appendChild($('#repeatBtn')); tl.appendChild($('#navBack')); tl.appendChild($('#navFwd')); }
+}
+function setTheme(name) {
+  S.settings.theme = name;
+  S.settings.accent = name === 'spotify' ? '#22d27a' : '#ff0000';
+  applyAccent(); applyTheme(); persistSettings();
+  updateNowPlaying(); renderSidebar(); render(true); renderRight();
+}
+
 /* ---------- HOME ---------- */
-VIEWS.home = (page) => {
+VIEWS.home = (page) => (S.settings.theme === 'spotify' ? homeSpotify : homeYtm)(page);
+function homeSpotify(page) {
+  setViewColor(null, 'home' + new Date().getDate());
+  const hr = new Date().getHours();
+  page.insertAdjacentHTML('beforeend', `<h1 class="greet">${hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'}</h1>`);
+  if (!S.tracks.size) { emptyLibrary(page); return; }
+  const quick = [];
+  quick.push({ cover: likedCover(), name: 'Liked Songs', ctx: 'liked:', go: () => go('liked'), play: () => playIds(S.liked, 0, { type: 'liked', name: 'Liked Songs' }) });
+  for (const c of S.settings.recentCtx) {
+    if (quick.length >= 8) break;
+    const q = quickFromCtx(c); if (q && !quick.some(x => x.ctx === q.ctx)) quick.push(q);
+  }
+  for (const p of S.playlists) { if (quick.length >= 8) break; if (!quick.some(x => x.ctx === 'playlist:' + p.id)) quick.push(quickFromCtx({ type: 'playlist', id: p.id })); }
+  const qg = document.createElement('div'); qg.className = 'quick-grid';
+  quick.filter(Boolean).forEach(q => {
+    const d = document.createElement('div'); d.className = 'quick';
+    d.innerHTML = `${q.cover}<div class="q-name">${esc(q.name)}</div>`;
+    d.appendChild(fabFor(q.ctx, q.play));
+    d.onclick = q.go;
+    qg.appendChild(d);
+  });
+  page.appendChild(qg);
+  homeSections(page);
+}
+function homeYtm(page) {
   document.documentElement.style.setProperty('--dyn', '3,3,3');
   if (!S.tracks.size) { emptyLibrary(page); return; }
 
@@ -1155,13 +1197,17 @@ VIEWS.home = (page) => {
   });
   qs.appendChild(qg); page.appendChild(qs);
 
+  homeSections(page);
+}
+function homeSections(page) {
+  const ytm = S.settings.theme !== 'spotify';
   const mixes = getMixes();
-  section(page, 'Mixed for you', mixes.map(mixCard), { kicker: 'MADE FROM YOUR LIBRARY' });
+  section(page, ytm ? 'Mixed for you' : 'Made for you', mixes.map(mixCard), ytm ? { kicker: 'MADE FROM YOUR LIBRARY' } : { sub: 'Mixes built from your own library and listening' });
 
   // Recently played (unique)
   const seen = new Set(), recent = [];
   for (const h of S.history) { if (!seen.has(h.id) && T(h.id)) { seen.add(h.id); recent.push(h.id); } if (recent.length >= 12) break; }
-  section(page, 'Listen again', recent.map((id, i) => trackCard(T(id), recent, i, { type: 'history', name: 'Recently played' })), { onAll: () => go('history') });
+  section(page, ytm ? 'Listen again' : 'Recently played', recent.map((id, i) => trackCard(T(id), recent, i, { type: 'history', name: 'Recently played' })), { onAll: () => go('history') });
 
   const byAdded = allTracks().sort((a, b) => b.addedAt - a.addedAt);
   const recentAlbums = albums().sort((a, b) => b.addedAt - a.addedAt).slice(0, 12);
@@ -1195,7 +1241,7 @@ function quickFromCtx(c) {
 /* ---------- SEARCH ---------- */
 let searchFilter = 'all';
 VIEWS.search = (page, { q = '' }) => {
-  document.documentElement.style.setProperty('--dyn', '3,3,3');
+  neutralBg('search');
   q = q.trim();
   if (!q) {
     if (S.settings.recentSearches.length) {
@@ -1288,7 +1334,7 @@ function noteSearch(q) {
 
 /* ---------- LIBRARY ---------- */
 VIEWS.library = (page, { tab = 'songs' }) => {
-  document.documentElement.style.setProperty('--dyn', '3,3,3');
+  neutralBg('library');
   stickyHead(page, 'Your Library');
   page.insertAdjacentHTML('beforeend', `<h1 class="greet" style="margin-top:-36px">Your Library</h1>`);
   if (!S.tracks.size) { emptyLibrary(page); return; }
@@ -1537,9 +1583,11 @@ VIEWS.settings = (page) => {
     ${sw('Visualizer', 'Show the animated visualizer in the full screen player', 'visualizer')}
     <div class="switch"><div><div class="sw-label">Equalizer</div><div class="sw-sub">${S.settings.eq.enabled ? 'On — ' + esc(S.settings.eq.preset) : 'Off'}</div></div><button class="pill-btn ghost" id="openEq">Open equalizer</button></div>
     <h3 style="margin-top:28px">Appearance</h3>
+    <div class="switch"><div><div class="sw-label">Look</div><div class="sw-sub">Switch between the YouTube Music and Spotify styles</div></div><div style="display:flex;gap:8px"><button class="chip ${S.settings.theme !== 'spotify' ? 'active' : ''}" data-theme="ytm">YouTube Music</button><button class="chip ${S.settings.theme === 'spotify' ? 'active' : ''}" data-theme="spotify">Spotify</button></div></div>
     <div class="switch"><div><div class="sw-label">Accent colour</div></div><div class="swatches">${ACCENTS.map(c => `<button class="swatch ${S.settings.accent === c ? 'on' : ''}" style="background:${c}" data-accent="${c}"></button>`).join('')}</div></div>
     <h3 style="margin-top:28px">Library</h3>
-    <div class="switch"><div><div class="sw-label">Library folder</div><div class="sw-sub">Uploaded songs are copied here, so they keep working even if you move the originals</div></div><button class="pill-btn ghost" id="openLib">Show folder</button></div>
+    ${api.isWeb ? '<div class="switch"><div><div class="sw-label">Where is my music?</div><div class="sw-sub">Songs are stored privately inside this browser (on this device only). Clearing site data removes them.</div></div></div>' : ''}
+    ${api.isWeb ? '' : `<div class="switch"><div><div class="sw-label">Library folder</div><div class="sw-sub">Uploaded songs are copied here, so they keep working even if you move the originals</div></div><button class="pill-btn ghost" id="openLib">Show folder</button></div>`}
     <div class="switch"><div><div class="sw-label">Upload music</div><div class="sw-sub">MP3, M4A/AAC, FLAC, WAV, OGG, Opus, WebM. Tags, cover art and .lrc lyrics files are read automatically.</div></div><button class="pill-btn ghost" id="setUp">Upload</button></div>
     <h3 style="margin-top:28px">Keyboard shortcuts</h3>
     <div class="info-card" style="background:#181818"><div class="kv">
@@ -1556,8 +1604,9 @@ VIEWS.settings = (page) => {
   });
   box.querySelector('#cfRange').oninput = (e) => { S.settings.crossfade = +e.target.value; box.querySelector('#cfv').textContent = S.settings.crossfade ? S.settings.crossfade + ' s' : 'off'; persistSettings(); };
   box.querySelector('#openEq').onclick = openEq;
-  box.querySelector('#openLib').onclick = () => api.openLibraryFolder();
+  const ol = box.querySelector('#openLib'); if (ol) ol.onclick = () => api.openLibraryFolder();
   box.querySelector('#setUp').onclick = () => doImport('files');
+  box.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => setTheme(b.dataset.theme));
   box.querySelectorAll('[data-accent]').forEach(b => b.onclick = () => { S.settings.accent = b.dataset.accent; applyAccent(); persistSettings(); render(); });
 };
 function applyAccent() {
@@ -1953,6 +2002,7 @@ $('#importBtn').onclick = (e) => {
     { label: 'Upload files', icon: 'music', action: () => doImport('files') },
     { label: 'Upload a folder', icon: 'folder', action: () => doImport('folder') },
     '-',
+    { label: S.settings.theme === 'spotify' ? 'Switch to YouTube Music look' : 'Switch to Spotify look', icon: 'sparkle', action: () => setTheme(S.settings.theme === 'spotify' ? 'ytm' : 'spotify') },
     { label: 'Settings', icon: 'settings', action: () => go('settings') },
     { label: 'Your stats', icon: 'sparkle', action: () => go('stats') },
   ]);
@@ -1966,7 +2016,7 @@ window.addEventListener('dragover', (e) => { if (isFileDrag(e)) e.preventDefault
 window.addEventListener('drop', async (e) => {
   if (!isFileDrag(e)) return;
   e.preventDefault(); dragDepth = 0; $('#dropOverlay').classList.add('hidden');
-  const r = await api.importFiles(e.dataTransfer.files);
+  const r = await (api.importDrop ? api.importDrop(e.dataTransfer) : api.importFiles(e.dataTransfer.files));
   await afterImport(r);
 });
 
@@ -1978,7 +2028,8 @@ async function reloadDb() {
   S.history = db.history || [];
   S.settings = Object.assign({}, DEFAULT_SETTINGS, db.settings || {});
   S.settings.eq = Object.assign({}, DEFAULT_SETTINGS.eq, S.settings.eq || {});
-  if (S.settings.theme !== 'ytm') { S.settings.theme = 'ytm'; S.settings.accent = '#ff0000'; persistSettings(); }
+  if (!(db.settings && db.settings.theme)) { S.settings.theme = 'ytm'; S.settings.accent = '#ff0000'; persistSettings(); }
+  applyTheme();
   S.likedAt = S.settings.likedAt || {};
   S.liked = (db.liked || []).filter(id => S.tracks.has(id));
   for (const id of S.liked) if (!S.likedAt[id]) S.likedAt[id] = Date.now();
