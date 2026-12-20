@@ -2,6 +2,14 @@
 
 A desktop music player for Windows, styled after YouTube Music (with some Spotify touches), for your own music files.
 
+## Website version
+
+There is also a version that runs in the browser with nothing to install. See `web/` and run `npm run build:web` to build it into `dist-web/`. It has its own repository, which holds the built site.
+
+## Two looks
+
+Sonora has a **YouTube Music** look (the default) and a **Spotify** look. Switch in **Settings → Look**.
+
 ## Install
 
 Run `Sonora-Setup-1.0.0.exe`. It installs for your Windows user only, so no admin rights are needed, and adds Start menu and desktop shortcuts.

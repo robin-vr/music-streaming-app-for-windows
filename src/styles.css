@@ -542,3 +542,4 @@ body.ytm .ctx-item:hover, body.ytm .ctx-item.open { background: rgba(255,255,255
 body.ytm #menuBtn { display: grid; }
 body.ytm .ym { display: inline; }
 body.ytm #newPlaylistBtn span { display: inline; }
+body.web .tb-right { margin-right: 12px; width: auto; }
